@@ -4,7 +4,7 @@ import { Alert, Button, StyleSheet, Text, TextInput, View } from "react-native";
 import { useAuth } from "../context/AuthContext";
 
 export default function SignUpScreen() {
-  const { signUp } = useAuth();
+  const { signUp, loading } = useAuth();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -29,6 +29,11 @@ export default function SignUpScreen() {
       setSubmitting(true);
 
       const result = await signUp(email.trim(), password, fullName.trim());
+
+      if (result.error) {
+        Alert.alert("Sign Up Failed", result.error);
+        return;
+      }
 
       if (result.needsEmailConfirmation) {
         Alert.alert(
@@ -91,7 +96,7 @@ export default function SignUpScreen() {
       <Button
         title={submitting ? "Creating Account..." : "Sign Up"}
         onPress={handleSignUp}
-        disabled={submitting}
+        disabled={submitting || loading}
       />
 
       <Text style={styles.footer}>

@@ -4,7 +4,7 @@ import { Alert, Button, StyleSheet, Text, TextInput, View } from "react-native";
 import { useAuth } from "../context/AuthContext";
 
 export default function SignInScreen() {
-  const { signIn } = useAuth();
+  const { signIn, loading } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -19,7 +19,12 @@ export default function SignInScreen() {
     try {
       setSubmitting(true);
 
-      await signIn(email.trim(), password);
+      const result = await signIn(email.trim(), password);
+
+      if (result.error) {
+        Alert.alert("Sign In Failed", result.error);
+        return;
+      }
 
       router.replace("/(tabs)");
     } catch (error) {
@@ -58,7 +63,7 @@ export default function SignInScreen() {
       <Button
         title={submitting ? "Signing In..." : "Sign In"}
         onPress={handleSignIn}
-        disabled={submitting}
+        disabled={submitting || loading}
       />
 
       <Text style={styles.footer}>

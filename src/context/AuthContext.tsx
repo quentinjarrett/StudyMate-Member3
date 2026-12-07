@@ -1,3 +1,4 @@
+import type { Session as SupabaseSession } from "@supabase/supabase-js";
 import {
   createContext,
   ReactNode,
@@ -5,64 +6,56 @@ import {
   useEffect,
   useState,
 } from "react";
-
-import type { Session } from "@supabase/supabase-js";
 import { AppState } from "react-native";
-
 import { supabase } from "../lib/supabase";
 
-interface AuthContextType {
-  session: Session | null;
+type AuthContextType = {
+  session: SupabaseSession | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (
+    email: string,
+    password: string,
+  ) => Promise<{ error: string | null }>;
   signUp: (
     email: string,
     password: string,
     fullName: string,
-  ) => Promise<{ needsEmailConfirmation: boolean }>;
+  ) => Promise<{
+    error: string | null;
+    needsEmailConfirmation: boolean;
+  }>;
   signOut: () => Promise<void>;
-}
+};
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<SupabaseSession | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let mounted = true;
-
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (mounted) {
-        setSession(session);
-        setLoading(false);
-      }
+    } = supabase.auth.onAuthStateChange((_event, currentSession) => {
+      setSession(currentSession);
+      setLoading(false);
     });
 
-    async function restoreSession() {
-      try {
-        const {
-          data: { session },
-          error,
-        } = await supabase.auth.getSession();
-
-        if (error) throw error;
-
-        if (mounted) {
-          setSession(session);
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) {
+          console.warn("Session restoration failed:", error.message);
+        } else {
+          setSession(data.session);
         }
-      } catch (error) {
-        console.error("Session restoration failed:", error);
-      } finally {
-        if (mounted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    restoreSession();
+      })
+      .catch((error: unknown) => {
+        console.warn("Session restoration failed:", error);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
 
     const appStateSubscription = AppState.addEventListener(
       "change",
@@ -75,74 +68,94 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     );
 
-    if (AppState.currentState === "active") {
-      supabase.auth.startAutoRefresh();
-    } else {
-      supabase.auth.stopAutoRefresh();
-    }
-
     return () => {
-      mounted = false;
       subscription.unsubscribe();
       appStateSubscription.remove();
-      supabase.auth.stopAutoRefresh();
     };
   }, []);
 
-  async function signIn(email: string, password: string) {
+  const signIn = async (
+    email: string,
+    password: string,
+  ): Promise<{ error: string | null }> => {
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
 
-    if (error) throw error;
-  }
+    return { error: error?.message ?? null };
+  };
 
-  async function signUp(email: string, password: string, fullName: string) {
+  const signUp = async (
+    email: string,
+    password: string,
+    fullName: string,
+  ): Promise<{
+    error: string | null;
+    needsEmailConfirmation: boolean;
+  }> => {
+    if (!email.trim() || !password || !fullName.trim()) {
+      return {
+        error: "All fields are required.",
+        needsEmailConfirmation: false,
+      };
+    }
+
+    if (password.length < 6) {
+      return {
+        error: "Password must contain at least 6 characters.",
+        needsEmailConfirmation: false,
+      };
+    }
+
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
         data: {
-          full_name: fullName,
+          full_name: fullName.trim(),
         },
       },
     });
 
-    if (error) throw error;
+    if (error) {
+      return {
+        error: error.message,
+        needsEmailConfirmation: false,
+      };
+    }
 
     return {
+      error: null,
       needsEmailConfirmation: !data.session,
     };
-  }
+  };
 
-  async function signOut() {
-    const { error } = await supabase.auth.signOut();
+  const signOut = async (): Promise<void> => {
+    const { error } = await supabase.auth.signOut({
+      scope: "local",
+    });
 
-    if (error) throw error;
-  }
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    setSession(null);
+  };
 
   return (
-    <AuthContext.Provider
-      value={{
-        session,
-        loading,
-        signIn,
-        signUp,
-        signOut,
-      }}
-    >
+    <AuthContext.Provider value={{ session, loading, signIn, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
 export function useAuth() {
-  const context = useContext(AuthContext);
+  const ctx = useContext(AuthContext);
 
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
+  if (!ctx) {
+    throw new Error("useAuth must be used within AuthProvider");
   }
 
-  return context;
+  return ctx;
 }
