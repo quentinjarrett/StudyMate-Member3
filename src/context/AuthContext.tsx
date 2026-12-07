@@ -1,4 +1,3 @@
-import type { Session as SupabaseSession } from "@supabase/supabase-js";
 import {
   createContext,
   ReactNode,
@@ -6,7 +5,10 @@ import {
   useEffect,
   useState,
 } from "react";
+
+import type { Session as SupabaseSession } from "@supabase/supabase-js";
 import { AppState } from "react-native";
+
 import { supabase } from "../lib/supabase";
 
 type AuthContextType = {
@@ -45,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data, error }) => {
         if (error) {
-          console.warn("Session restoration failed:", error.message);
+          console.warn("Could not restore session:", error.message);
         } else {
           setSession(data.session);
         }
@@ -83,7 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
     });
 
-    return { error: error?.message ?? null };
+    return {
+      error: error?.message ?? null,
+    };
   };
 
   const signUp = async (
@@ -94,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     error: string | null;
     needsEmailConfirmation: boolean;
   }> => {
-    if (!email.trim() || !password || !fullName.trim()) {
+    if (!email.trim() || !password.trim() || !fullName.trim()) {
       return {
         error: "All fields are required.",
         needsEmailConfirmation: false,
@@ -103,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (password.length < 6) {
       return {
-        error: "Password must contain at least 6 characters.",
+        error: "Password must be at least 6 characters.",
         needsEmailConfirmation: false,
       };
     }
@@ -144,7 +148,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider
+      value={{
+        session,
+        loading,
+        signIn,
+        signUp,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
