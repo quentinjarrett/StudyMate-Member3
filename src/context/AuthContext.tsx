@@ -85,9 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
     });
 
-    return {
-      error: error?.message ?? null,
-    };
+    return { error: error?.message ?? null };
   };
 
   const signUp = async (
@@ -116,9 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: email.trim(),
       password,
       options: {
-        data: {
-          full_name: fullName.trim(),
-        },
+        data: { full_name: fullName.trim() },
       },
     });
 
@@ -136,9 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async (): Promise<void> => {
-    const { error } = await supabase.auth.signOut({
-      scope: "local",
-    });
+    const { error } = await supabase.auth.signOut({ scope: "local" });
 
     if (error) {
       throw new Error(error.message);
@@ -148,15 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider
-      value={{
-        session,
-        loading,
-        signIn,
-        signUp,
-        signOut,
-      }}
-    >
+    <AuthContext.Provider value={{ session, loading, signIn, signUp, signOut }}>
       {children}
     </AuthContext.Provider>
   );
